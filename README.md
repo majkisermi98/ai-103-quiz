@@ -1,0 +1,19 @@
+# AI-103 Study Desk
+
+Run `npm install` and then `npm start`. Open http://127.0.0.1:4173 and select Import questions. Set `PORT` to use another port.
+
+Select Sign in to open a separate Microsoft Edge window, sign in directly on ExamTopics, and leave the window open while importing. The temporary browser session is discarded when the window or server closes; the app never asks for your password. Sign out closes that session. Microsoft Edge must be installed.
+
+The importer requests up to 19 question pages sequentially, with a one-second pause. It stops on an access error or unexpected page and reports the partial result. It does not bypass access controls. The 187-question count is the advertised count at the time this app was built, not a guarantee of availability. Only import content you are permitted to use; consult ExamTopics' terms, which restrict copying paid product content.
+
+Import discussions uses the public discussion-discovery approach of [examtopics-downloader](https://github.com/thatonecodes/examtopics-downloader). It scans Microsoft discussion listings and loads matching AI-103 discussions at intervals of at least five seconds. The scan can take many hours and can find fewer than the advertised exam count. A uniquely leading visible community selection is used as an unverified suggested answer; ties and missing answers are not graded. On HTTP 429 the importer waits at least 30 minutes, honors longer Retry-After values, and increases the delay on repeated limits. Temporary network and server failures are also retried with backoff; access errors stop the import. The checkpoint, including imported questions, is stored in `.discussion-checkpoint.json` and resumes after restarting the server. Keep the server running for automatic retries.
+
+Questions are merged into `.question-bank.json` on the local server and synchronized across browser tabs and profiles using the same quiz server. Existing browser-stored questions are uploaded when that browser opens the quiz. Quiz progress and answers remain in browser local storage, separately from the question cache. Images load from the source site. Questions without machine-readable answer choices are for self-review. Site-provided answers may be incorrect; verify them against current Microsoft documentation.
+
+When an accessible ExamTopics page contains a solution image, it appears after checking the answer. Visible discussion comments and their images are shown separately as unverified community evidence. Earlier discussion imports are rechecked through the same rate-limited queue. Some public discussion pages link to the exam instead of including its solution, so their images cannot be retrieved unless an accessible source actually provides them.
+
+A small number of questions have manually researched Microsoft Learn explanations. These are fingerprinted to the reviewed question text, image URLs, and choices, and are not represented as an official exam answer key. Conflicting or incomplete choices remain ungraded. The app does not automatically research future questions against Microsoft Learn.
+
+Each question is automatically assigned to one of the five [AI-103 skill areas](https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103) using conservative text rules. Assignments are estimates, not official Microsoft labels; ambiguous or image-only questions can remain unclassified. The skill-area selector saves manual corrections across browser profiles. The breakdown reports matches among graded answers only, including unverified community suggestions; it is not an official exam score.
+
+Run `npm test` for parser tests.

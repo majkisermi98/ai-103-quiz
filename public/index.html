@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-103 Study Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .option.suggested { border-color: #6d9d77; background: #eef6ee; }
+    .option.not-suggested { border-color: #d99781; background: #fff5f1; }
+    .option-result { display: block; color: #426d4e; font-size: 11px; font-weight: 700; margin-top: 5px; }
+    .not-suggested .option-result { color: #98513e; }
+    .discussion-evidence { margin-top: 16px; border-top: 1px solid #cfe0d1; padding-top: 12px; }
+    .discussion-evidence summary { cursor: pointer; font-weight: 700; }
+    .discussion-comment { border-top: 1px solid #dce9dd; padding: 10px 0; overflow-wrap: anywhere; }
+    .discussion-comment:first-child { border-top: 0; }
+    .discussion-selection { font-size: 11px; font-weight: 700; }
+    .research-evidence { margin-top: 16px; border-top: 1px solid #cfe0d1; padding-top: 12px; }
+    .research-evidence a { display: block; color: #204d40; margin-top: 6px; }
+    .skill-breakdown { border-top: 1px solid #dce7dc; border-bottom: 1px solid #dce7dc; margin: 0 0 28px; padding: 14px 0; }
+    .skill-breakdown summary { cursor: pointer; font-weight: 700; color: #204d40; }
+    .skill-list { margin-top: 10px; }
+    .skill-row { display: flex; justify-content: space-between; gap: 18px; padding: 8px 0; color: #52665a; font-size: 12px; line-height: 1.4; }
+    .skill-row span:last-child { white-space: nowrap; text-align: right; color: #788b7d; }
+    .skill-control { margin: 20px 0 0 54px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #718177; font-size: 11px; }
+    .skill-control select { max-width: 100%; padding: 7px; color: #204d40; border: 1px solid #d9e3da; border-radius: 4px; background: #fff; font: inherit; }
+    @media (max-width: 560px) { .skill-control { margin-left: 0; } .skill-row { flex-direction: column; gap: 2px; } .skill-row span:last-child { text-align: left; } }
+    @media (max-width: 560px) { .content-top { flex-direction: column; } .top-actions { justify-content: flex-start; } }
+  </style>
+  <script src="/grading.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="brand-mark">Ai</span><span>Study Desk <small> / AI-103</small></span></div><a class="source-link" href="https://www.examtopics.com/exams/microsoft/ai-103/" target="_blank" rel="noreferrer">ExamTopics <span aria-hidden="true">↗</span></a></header>
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="eyebrow">YOUR WORKSPACE</div><h1>AI-103 <em>practice.</em></h1><p class="sidebar-copy">Developing AI Apps and Agents on Azure</p>
+      <div class="side-rule"></div>
+      <div class="side-label">QUESTION BANK <span id="bank-count">0</span></div>
+      <div class="side-item active"><span class="side-icon">▦</span> All questions <span id="side-total">0</span></div>
+      <div class="side-bottom"><div class="side-rule"></div><span class="status-dot"></span><span id="status">Ready to import</span></div>
+    </aside>
+    <section class="content">
+      <div class="content-top"><div><div class="eyebrow">MICROSOFT CERTIFICATION PREP</div><h2>Practice session<span class="period">.</span></h2></div><div class="top-actions"><button id="sign-in" class="outline-button" type="button">Sign in</button><button id="sign-out" class="outline-button" type="button" hidden>Sign out</button><button id="import" class="outline-button" type="button"><span aria-hidden="true">↻</span> <span id="import-label">Import questions</span></button><button id="discussion-import" class="outline-button" type="button">Import discussions</button></div></div>
+      <div class="summary"><div><span class="summary-label">QUESTION BANK</span><strong id="total">00</strong><small>available questions</small></div><div><span class="summary-label">COMPLETED</span><strong id="completed">00</strong><small>questions reviewed</small></div><div><span class="summary-label">MATCHED</span><strong id="correct">00</strong><small>suggested answers</small></div><div class="summary-progress"><span class="summary-label">YOUR PROGRESS</span><div class="progress-line"><div id="progress"></div></div><small id="progress-text">0% complete</small></div></div>
+      <details class="skill-breakdown" open><summary>AI-103 skill areas</summary><div id="skill-list" class="skill-list"></div></details>
+      <div id="message" class="message" role="status" hidden></div>
+      <div id="empty" class="empty"><div class="empty-mark">✳</div><div class="eyebrow">LET'S GET STARTED</div><h3>Your practice starts here.</h3><p>Import the available AI-103 questions to begin your session.</p><button id="empty-import" class="primary-button" type="button">Import questions <span aria-hidden="true">→</span></button><div class="empty-note">Questions are sourced from ExamTopics. Availability may vary.</div></div>
+      <div id="quiz" hidden>
+        <div class="question-toolbar"><div class="eyebrow">PRACTICE QUESTION <span id="question-counter"></span></div><a id="source" class="question-source" href="#" target="_blank" rel="noreferrer">View source ↗</a></div>
+        <article class="question-panel"><div class="question-heading"><span class="number-badge" id="question-number"></span><div><div class="question-category">AI-103 / EXAM PRACTICE</div><h3 id="question-text"></h3></div></div><div class="skill-control"><label for="section-select">Skill area</label><select id="section-select"><option value="">Unclassified</option><option value="planning">Plan and manage an Azure AI solution</option><option value="generative">Implement generative AI and agentic solutions</option><option value="vision">Implement computer vision solutions</option><option value="language">Implement text analysis solutions</option><option value="extraction">Implement information extraction solutions</option></select><span id="section-source"></span></div><div id="question-images" class="images"></div><div id="options" class="options"></div><div id="self-review" class="self-review" hidden>Review the solution and compare it with your answer.</div><div id="answer" class="answer" hidden><div class="answer-title" id="answer-title"></div><div id="answer-text"></div><div id="answer-images" class="images"></div><div id="research" class="research-evidence" hidden><strong>Microsoft Learn-based analysis</strong><div id="research-text"></div><div id="research-sources"></div></div><details id="discussion" class="discussion-evidence" hidden><summary id="discussion-summary"></summary><div id="discussion-comments"></div></details></div><div class="question-actions"><button id="reveal" class="primary-button" type="button">Check answer <span aria-hidden="true">→</span></button><span id="answer-hint">Select your answer to check</span></div></article>
+        <div class="navigation"><button id="previous" class="nav-button" type="button">← <span>Previous</span></button><div class="nav-center"><span id="nav-current">1</span> <span class="muted">/ <span id="nav-total">0</span></span></div><button id="next" class="nav-button" type="button"><span>Next question</span> →</button></div>
+      </div>
+      <footer>BUILT FOR FOCUSED STUDY <span>•</span> AI-103</footer>
+    </section>
+  </main>
+</body>
+</html>

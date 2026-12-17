@@ -1,0 +1,13 @@
+{
+  "name": "ai-103-study-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "cheerio": "1.0.0",
+    "playwright-core": "1.52.0"
+  }
+}
