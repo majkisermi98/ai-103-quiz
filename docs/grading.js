@@ -1,8 +1,9 @@
 (function (root) {
   function answerKey(question) {
-    const choices = question.choices || [];
+    const choices = question.imageChoices || question.choices || [];
     const sourceMarked = choices.filter((choice) => choice.correct).map((choice) => choice.letter);
-    if (sourceMarked.length) return { letters: sourceMarked, source: 'site' };
+    if (sourceMarked.length) return { letters: sourceMarked, source: question.imageChoices ? 'image-review' : 'site' };
+    if (question.imageChoices && question.imageChoicesGradeable === false) return null;
 
     const manualPrefix = 'Microsoft Learn manual answer: ';
     if (question.answer?.startsWith(manualPrefix) && choices.length) {

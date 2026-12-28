@@ -88,6 +88,11 @@ function mergeQuestions(incoming, updateSections = false) {
           else delete existing.research;
           changed = true;
         }
+        if (sameSource && JSON.stringify(existing.imageChoices || null) !== JSON.stringify(question.imageChoices || null)) {
+          if (question.imageChoices) existing.imageChoices = question.imageChoices;
+          else delete existing.imageChoices;
+          changed = true;
+        }
         const images = [...new Set([...existing.answerImages, ...question.answerImages])];
         if (images.length !== existing.answerImages.length) { existing.answerImages = images; changed = true; }
         if (question.answer && (!existing.answer || (question.answerSource === 'examtopics' && existing.answerSource !== 'examtopics'))) {
@@ -167,6 +172,7 @@ function render() {
   const question = state.questions[state.index];
   const result = state.results[question.id];
   const key = answerKey(question);
+  const choices = question.imageChoices || question.choices;
   const graded = result ? gradeSelection(key, result.selected) : null;
   const gradable = Boolean(key);
   if (selectedQuestionId !== question.id || result) selected = result ? [...result.selected] : [];
@@ -184,7 +190,7 @@ function render() {
   addImages(byId('question-images'), question.images, 'Question illustration');
   const options = byId('options');
   options.replaceChildren();
-  for (const choice of question.choices) {
+  for (const choice of choices) {
     const label = document.createElement('label');
     label.className = 'option';
     const input = document.createElement('input');
@@ -221,7 +227,7 @@ function render() {
   byId('self-review').hidden = gradable;
   byId('answer').hidden = !result;
   byId('answer-title').textContent = result ? (graded === null ? 'Solution for review' : graded ? 'Matches suggested answer' : 'Does not match suggested answer') : '';
-  const label = key?.source === 'community' ? 'Most common visible community selection (unverified)' : 'ExamTopics suggested answer';
+  const label = key?.source === 'community' ? 'Most common visible community selection (unverified)' : key?.source === 'image-review' ? 'Reviewed answer for image question' : 'ExamTopics suggested answer';
   byId('answer-text').textContent = key ? `${label}: ${key.letters.join(', ')}${question.answer ? `\n${question.answer}` : ''}` : question.answer || (question.answerImages.length ? 'ExamTopics provided the solution image below.' : question.research ? 'No answer was available from ExamTopics. See the analysis below.' : 'No answer was available from ExamTopics.');
   addImages(byId('answer-images'), question.answerImages, 'Solution illustration');
   const research = question.research?.origin === 'microsoft-learn-review' && typeof question.research.explanation === 'string' && Array.isArray(question.research.sources) ? question.research : null;
@@ -266,7 +272,7 @@ function render() {
   }
   byId('reveal').hidden = Boolean(result);
   byId('reveal').disabled = gradable && !selected.length;
-  byId('answer-hint').textContent = result ? '' : gradable ? 'Select your answer to check' : 'Self-review question';
+  byId('answer-hint').textContent = result ? '' : question.imageChoices ? (gradable ? 'Select the correct field/value choices' : 'Select the values, then review the analysis') : gradable ? 'Select your answer to check' : 'Self-review question';
 }
 
 async function importBank() {

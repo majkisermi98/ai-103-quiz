@@ -1,5 +1,6 @@
 const { sections, tagSection } = require('./section-classifier');
 const { attachResearch } = require('./researched-answers');
+const { attachImageChoices } = require('./image-question-options');
 
 function questionKey(question) {
   const exam = question.id.match(/^qqq(\d+)$/);
@@ -16,7 +17,7 @@ function validQuestion(question) {
     if (source.origin !== 'https://www.examtopics.com') return false;
     const imageLists = [question.images, question.answerImages];
     for (const comment of question.discussionComments || []) imageLists.push(comment.images);
-    for (const choice of question.choices) {
+    for (const choice of [...question.choices, ...(question.imageChoices || [])]) {
       if (!choice || typeof choice.letter !== 'string' || typeof choice.text !== 'string' || typeof choice.correct !== 'boolean') return false;
       if (choice.images !== undefined && !Array.isArray(choice.images)) return false;
       imageLists.push(choice.images || []);
@@ -65,7 +66,7 @@ function createQuestionBank(store) {
   function withSection(question) {
     const validSection = question.section === null || Object.hasOwn(sections, question.section);
     const tagged = validSection && ['automatic', 'manual'].includes(question.sectionSource) ? question : tagSection(question);
-    return attachResearch(tagged);
+    return attachImageChoices(attachResearch(tagged));
   }
   let questions = saved ? saved.questions.map(withSection) : [];
   if (saved && questions.some((question, index) => question !== saved.questions[index])) {

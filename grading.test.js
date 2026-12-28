@@ -29,6 +29,21 @@ test('grades a Microsoft Learn manual multi-select answer', () => {
   assert.equal(gradeSelection(key, ['A']), false);
 });
 
+test('grades OCR-derived image choices from their reviewed correct flags', () => {
+  const question = {
+    choices: [],
+    imageChoices: [
+      { letter: 'A', text: 'Tool choice: auto', correct: false },
+      { letter: 'B', text: 'Tool choice: required', correct: true },
+      { letter: 'C', text: 'Authentication: isolated identity', correct: true },
+    ],
+  };
+  const key = answerKey(question);
+  assert.deepEqual(key, { letters: ['B', 'C'], source: 'image-review' });
+  assert.equal(gradeSelection(key, ['C', 'B']), true);
+  assert.equal(gradeSelection(key, ['B']), false);
+});
+
 test('does not grade ties, missing votes, invalid choices or empty selections', () => {
   const choices = [{ letter: 'A' }, { letter: 'B' }];
   assert.equal(answerKey({ choices, answer: 'Community selections (unverified): A (1), B (1)' }), null);

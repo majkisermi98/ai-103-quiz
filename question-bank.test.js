@@ -1,6 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createQuestionBank } = require('./question-bank');
+const { attachImageChoices, reviewedImageChoices } = require('./image-question-options');
+const { answerKey } = require('./public/grading');
 
 function question(id, source) {
   return { id, source, text: 'Example', choices: [], images: [], answer: '', answerImages: [] };
@@ -83,4 +85,20 @@ test('enriches image-only questions when the exact source identity matches', () 
   bank.add([existing]);
   bank.add([{ ...existing, answerImages: ['https://img.examtopics.com/solution.png'] }]);
   assert.deepEqual(bank.list()[0].answerImages, ['https://img.examtopics.com/solution.png']);
+});
+
+test('attaches reviewed selectable choices to every current image-based question', () => {
+  const questions = require('./docs/questions.json').questions;
+  const imageQuestions = questions.filter((item) => Object.hasOwn(reviewedImageChoices, item.id));
+  assert.equal(imageQuestions.length, 57);
+  for (const question of imageQuestions) {
+    const converted = attachImageChoices(question);
+    assert.ok(converted.imageChoices?.length, `${question.id} should expose image-derived options`);
+    if (reviewedImageChoices[question.id].gradeable !== false) {
+      assert.ok(converted.imageChoices.some((choice) => choice.correct), `${question.id} should have a reviewed key`);
+      assert.ok(answerKey(converted), `${question.id} should be gradeable`);
+    } else {
+      assert.equal(answerKey(converted), null, `${question.id} should remain review-only`);
+    }
+  }
 });
