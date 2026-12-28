@@ -44,9 +44,10 @@
   function estimateSkillScore(questions, results) {
     let weightedTotal = 0;
     let includedWeight = 0;
-    let scoredQuestions = 0;
-    let correctAnswers = 0;
+    let classifiedQuestions = 0;
+    let classifiedCorrect = 0;
     let includedAreas = 0;
+    const unclassifiedOutcomes = [];
 
     for (const [section, weight] of Object.entries(skillWeights)) {
       const outcomes = questions
@@ -58,16 +59,35 @@
       const correct = outcomes.filter(Boolean).length;
       weightedTotal += (correct / outcomes.length) * weight;
       includedWeight += weight;
-      scoredQuestions += outcomes.length;
-      correctAnswers += correct;
+      classifiedQuestions += outcomes.length;
+      classifiedCorrect += correct;
       includedAreas += 1;
     }
 
+    for (const question of questions) {
+      if (Object.hasOwn(skillWeights, question.section) || !results[question.id]) continue;
+      const outcome = gradeSelection(answerKey(question), results[question.id].selected);
+      if (outcome !== null) unclassifiedOutcomes.push(outcome);
+    }
+
+    const unclassifiedCorrect = unclassifiedOutcomes.filter(Boolean).length;
+    const unclassifiedQuestions = unclassifiedOutcomes.length;
+    const scoredQuestions = classifiedQuestions + unclassifiedQuestions;
+    const correctAnswers = classifiedCorrect + unclassifiedCorrect;
+    const classifiedScore = includedWeight ? weightedTotal / includedWeight : null;
+    const unclassifiedScore = unclassifiedQuestions ? unclassifiedCorrect / unclassifiedQuestions : null;
+    const score = classifiedScore === null
+      ? unclassifiedScore
+      : unclassifiedScore === null
+        ? classifiedScore
+        : (classifiedScore * classifiedQuestions + unclassifiedScore * unclassifiedQuestions) / scoredQuestions;
+
     return {
-      score: includedWeight ? weightedTotal / includedWeight : null,
+      score,
       scoredQuestions,
       correctAnswers,
       includedAreas,
+      unclassifiedQuestions,
     };
   }
 

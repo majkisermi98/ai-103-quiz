@@ -139,6 +139,7 @@ const reviewed = {
   },
   'discussion-421515': {
     fingerprint: 'd8904e6552ba3d96d078766a42249e60eac794587b7549bfc0b174646756276d',
+    manualAnswer: 'A,D',
     explanation: 'Use Groundedness to fail unsupported claims and Document Retrieval to compare retrieved documents with the labeled expected context. The latter is the retrieval-stage evaluator that uses labeled relevance data.',
     sources: [{ title: 'Microsoft Learn: RAG evaluators and document retrieval', url: 'https://learn.microsoft.com/en-us/azure/ai-foundry/concepts/evaluation-evaluators/rag-evaluators' }]
   },

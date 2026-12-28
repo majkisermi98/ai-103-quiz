@@ -18,6 +18,17 @@ test('grades multiple selections against the most common visible community vote'
   assert.equal(gradeSelection(key, ['B']), false);
 });
 
+test('grades a Microsoft Learn manual multi-select answer', () => {
+  const question = {
+    choices: [{ letter: 'A' }, { letter: 'B' }, { letter: 'C' }, { letter: 'D' }],
+    answer: 'Microsoft Learn manual answer: A,D',
+  };
+  const key = answerKey(question);
+  assert.deepEqual(key, { letters: ['A', 'D'], source: 'manual' });
+  assert.equal(gradeSelection(key, ['D', 'A']), true);
+  assert.equal(gradeSelection(key, ['A']), false);
+});
+
 test('does not grade ties, missing votes, invalid choices or empty selections', () => {
   const choices = [{ letter: 'A' }, { letter: 'B' }];
   assert.equal(answerKey({ choices, answer: 'Community selections (unverified): A (1), B (1)' }), null);
@@ -26,7 +37,7 @@ test('does not grade ties, missing votes, invalid choices or empty selections', 
   assert.equal(gradeSelection({ letters: ['A'] }, []), null);
 });
 
-test('estimates exam score by official skill-area weights and excludes ungradable or unclassified questions', () => {
+test('estimates exam score by official skill-area weights and includes unclassified gradable questions', () => {
   const questions = [
     { id: 'plan', section: 'planning', choices: [{ letter: 'A', correct: true }, { letter: 'B', correct: false }] },
     { id: 'gen', section: 'generative', choices: [{ letter: 'A', correct: false }, { letter: 'B', correct: true }] },
@@ -42,18 +53,44 @@ test('estimates exam score by official skill-area weights and excludes ungradabl
 
   const estimate = estimateSkillScore(questions, results);
 
-  assert.equal(estimate.scoredQuestions, 2);
-  assert.equal(estimate.correctAnswers, 1);
+  assert.equal(estimate.scoredQuestions, 3);
+  assert.equal(estimate.correctAnswers, 2);
   assert.equal(estimate.includedAreas, 2);
-  assert.equal(estimate.score, 27.5 / 60);
+  assert.equal(estimate.unclassifiedQuestions, 1);
+  assert.equal(estimate.score, ((27.5 / 60) * 2 + 1) / 3);
 });
 
-test('returns no estimate when no scored answers belong to a measured skill area', () => {
+test('a later skill classification moves an answer into the weighted skill-area score', () => {
+  const questions = [
+    { id: 'plan', section: 'planning', choices: [{ letter: 'A', correct: true }, { letter: 'B', correct: false }] },
+    { id: 'gen', section: 'generative', choices: [{ letter: 'A', correct: false }, { letter: 'B', correct: true }] },
+    { id: 'vision', section: null, choices: [{ letter: 'A', correct: true }] },
+  ];
+  const results = {
+    plan: { selected: ['A'] },
+    gen: { selected: ['A'] },
+    vision: { selected: ['A'] },
+  };
+
+  const unclassifiedEstimate = estimateSkillScore(questions, results);
+  questions[2].section = 'vision';
+  const classifiedEstimate = estimateSkillScore(questions, results);
+
+  assert.equal(unclassifiedEstimate.scoredQuestions, 3);
+  assert.equal(unclassifiedEstimate.unclassifiedQuestions, 1);
+  assert.equal(classifiedEstimate.scoredQuestions, 3);
+  assert.equal(classifiedEstimate.unclassifiedQuestions, 0);
+  assert.equal(classifiedEstimate.includedAreas, 3);
+  assert.notEqual(unclassifiedEstimate.score, classifiedEstimate.score);
+});
+
+test('returns no estimate when no scored answers are gradable', () => {
   const questions = [{ id: 'image', section: 'vision', choices: [], answer: '' }];
   assert.deepEqual(estimateSkillScore(questions, { image: { selected: [] } }), {
     score: null,
     scoredQuestions: 0,
     correctAnswers: 0,
     includedAreas: 0,
+    unclassifiedQuestions: 0,
   });
 });

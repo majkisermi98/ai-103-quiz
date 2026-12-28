@@ -141,8 +141,8 @@ function render() {
   byId('completion-accuracy').textContent = estimate.scoredQuestions ? `${estimate.correctAnswers} / ${estimate.scoredQuestions}` : 'No scored items';
   byId('completion-self-review').textContent = String(reviewed - estimate.scoredQuestions);
   byId('completion-coverage').textContent = estimate.scoredQuestions
-    ? `Based on ${estimate.scoredQuestions} answerable questions across ${estimate.includedAreas} of 5 skill areas.`
-    : 'No answerable questions are currently classified in the AI-103 skill areas.';
+    ? `Based on ${estimate.scoredQuestions} answerable responses; ${estimate.unclassifiedQuestions} unclassified responses are included at raw accuracy. Domain weighting covers ${estimate.includedAreas} of 5 skill areas.`
+    : 'No responses have a selectable answer and usable answer key yet.';
   byId('status').textContent = total ? `${total} questions loaded` : 'Ready to import';
   const skillList = byId('skill-list');
   skillList.replaceChildren();
