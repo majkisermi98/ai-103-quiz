@@ -33,7 +33,45 @@
     return JSON.stringify([...selected].sort()) === JSON.stringify([...key.letters].sort());
   }
 
-  const grading = { answerKey, gradeSelection };
+  const skillWeights = {
+    planning: 27.5,
+    generative: 32.5,
+    vision: 12.5,
+    language: 12.5,
+    extraction: 12.5,
+  };
+
+  function estimateSkillScore(questions, results) {
+    let weightedTotal = 0;
+    let includedWeight = 0;
+    let scoredQuestions = 0;
+    let correctAnswers = 0;
+    let includedAreas = 0;
+
+    for (const [section, weight] of Object.entries(skillWeights)) {
+      const outcomes = questions
+        .filter((question) => question.section === section && results[question.id])
+        .map((question) => gradeSelection(answerKey(question), results[question.id].selected))
+        .filter((outcome) => outcome !== null);
+      if (!outcomes.length) continue;
+
+      const correct = outcomes.filter(Boolean).length;
+      weightedTotal += (correct / outcomes.length) * weight;
+      includedWeight += weight;
+      scoredQuestions += outcomes.length;
+      correctAnswers += correct;
+      includedAreas += 1;
+    }
+
+    return {
+      score: includedWeight ? weightedTotal / includedWeight : null,
+      scoredQuestions,
+      correctAnswers,
+      includedAreas,
+    };
+  }
+
+  const grading = { answerKey, gradeSelection, estimateSkillScore };
   if (typeof module !== 'undefined') module.exports = grading;
   else root.quizGrading = grading;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

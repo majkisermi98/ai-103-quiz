@@ -18,7 +18,7 @@ try {
 let selected = [];
 let selectedQuestionId = null;
 let completionDismissed = false;
-const { answerKey, gradeSelection } = window.quizGrading;
+const { answerKey, gradeSelection, estimateSkillScore } = window.quizGrading;
 
 function save(resetProgress = false) {
   try {
@@ -73,7 +73,9 @@ function mergeQuestions(incoming, updateSections = false) {
       changed = true;
     } else if (updateSections) {
       const existing = known.get(identifier);
-      if (['automatic', 'manual'].includes(question.sectionSource) && (existing.section !== question.section || existing.sectionSource !== question.sectionSource)) {
+      if (['automatic', 'manual'].includes(question.sectionSource)
+        && (existing.sectionSource !== 'manual' || question.sectionSource === 'manual')
+        && (existing.section !== question.section || existing.sectionSource !== question.sectionSource)) {
         existing.section = question.section;
         existing.sectionSource = question.sectionSource;
         changed = true;
@@ -115,12 +117,11 @@ function render() {
   const total = state.questions.length;
   state.index = Math.min(Math.max(0, state.index), Math.max(0, total - 1));
   const reviewed = state.questions.filter((question) => state.results[question.id]).length;
-  const scored = state.questions.filter((question) => state.results[question.id] && gradeSelection(answerKey(question), state.results[question.id].selected) !== null).length;
   const correct = state.questions.filter((question) => {
     const result = state.results[question.id];
     return result && gradeSelection(answerKey(question), result.selected) === true;
   }).length;
-  const selfReviewed = reviewed - scored;
+  const estimate = estimateSkillScore(state.questions, state.results);
   const showCompletion = total > 0 && reviewed === total && !completionDismissed;
   for (const id of ['total', 'bank-count', 'side-total']) byId(id).textContent = total;
   byId('completed').textContent = reviewed;
@@ -136,9 +137,12 @@ function render() {
   byId('question-navigation').hidden = showCompletion;
   byId('show-summary').hidden = !(total > 0 && reviewed === total && completionDismissed);
   byId('completion-reviewed').textContent = `${reviewed} / ${total}`;
-  byId('completion-score').textContent = scored ? `${correct} / ${scored}` : 'Not scored';
-  byId('completion-accuracy').textContent = scored ? `${Math.round(correct / scored * 100)}%` : 'Not scored';
-  byId('completion-self-review').textContent = String(selfReviewed);
+  byId('completion-score').textContent = estimate.score === null ? 'Not enough data' : `${Math.round(estimate.score * 100)}%`;
+  byId('completion-accuracy').textContent = estimate.scoredQuestions ? `${estimate.correctAnswers} / ${estimate.scoredQuestions}` : 'No scored items';
+  byId('completion-self-review').textContent = String(reviewed - estimate.scoredQuestions);
+  byId('completion-coverage').textContent = estimate.scoredQuestions
+    ? `Based on ${estimate.scoredQuestions} answerable questions across ${estimate.includedAreas} of 5 skill areas.`
+    : 'No answerable questions are currently classified in the AI-103 skill areas.';
   byId('status').textContent = total ? `${total} questions loaded` : 'Ready to import';
   const skillList = byId('skill-list');
   skillList.replaceChildren();
@@ -171,7 +175,7 @@ function render() {
   byId('question-number').textContent = String(state.index + 1).padStart(2, '0');
   byId('question-text').textContent = question.text;
   byId('section-select').value = question.section || '';
-  byId('section-source').textContent = question.sectionSource === 'manual' ? 'Manually set' : question.section ? 'Automatic estimate' : 'Not classified';
+  byId('section-source').textContent = question.sectionSource === 'manual' ? (question.section ? 'Manually set' : 'Manually cleared') : question.section ? 'Automatic estimate' : 'Not classified';
   byId('nav-current').textContent = state.index + 1;
   byId('nav-total').textContent = total;
   byId('source').href = question.source;
@@ -414,6 +418,13 @@ byId('section-select').addEventListener('change', async (event) => {
   const section = control.value || null;
   control.disabled = true;
   try {
+    if (document.documentElement.dataset.staticSite === 'true') {
+      question.section = section;
+      question.sectionSource = 'manual';
+      save();
+      render();
+      return;
+    }
     const response = await fetch('/api/questions/section', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question, section })
