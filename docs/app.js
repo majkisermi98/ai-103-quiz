@@ -17,17 +17,18 @@ try {
 } catch {}
 let selected = [];
 let selectedQuestionId = null;
+let completionDismissed = false;
 const { answerKey, gradeSelection } = window.quizGrading;
 
-function save() {
+function save(resetProgress = false) {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
     if (saved && Array.isArray(saved.questions) && saved.results) {
       mergeQuestions(saved.questions);
-      state.results = { ...saved.results, ...state.results };
+      if (!resetProgress) state.results = { ...saved.results, ...state.results };
     }
     const progress = JSON.parse(localStorage.getItem(progressKey));
-    if (progress?.results) state.results = { ...progress.results, ...state.results };
+    if (!resetProgress && progress?.results) state.results = { ...progress.results, ...state.results };
     localStorage.setItem(progressKey, JSON.stringify({ results: state.results, index: state.index }));
     try {
       localStorage.setItem(storageKey, JSON.stringify(state));
@@ -113,11 +114,14 @@ function mergeQuestions(incoming, updateSections = false) {
 function render() {
   const total = state.questions.length;
   state.index = Math.min(Math.max(0, state.index), Math.max(0, total - 1));
-  const reviewed = Object.keys(state.results).length;
+  const reviewed = state.questions.filter((question) => state.results[question.id]).length;
+  const scored = state.questions.filter((question) => state.results[question.id] && gradeSelection(answerKey(question), state.results[question.id].selected) !== null).length;
   const correct = state.questions.filter((question) => {
     const result = state.results[question.id];
     return result && gradeSelection(answerKey(question), result.selected) === true;
   }).length;
+  const selfReviewed = reviewed - scored;
+  const showCompletion = total > 0 && reviewed === total && !completionDismissed;
   for (const id of ['total', 'bank-count', 'side-total']) byId(id).textContent = total;
   byId('completed').textContent = reviewed;
   byId('correct').textContent = correct;
@@ -126,6 +130,15 @@ function render() {
   byId('progress-text').textContent = `${progress}% complete`;
   byId('empty').hidden = total > 0;
   byId('quiz').hidden = total === 0;
+  byId('completion').hidden = !showCompletion;
+  byId('question-toolbar').hidden = showCompletion;
+  byId('question-panel').hidden = showCompletion;
+  byId('question-navigation').hidden = showCompletion;
+  byId('show-summary').hidden = !(total > 0 && reviewed === total && completionDismissed);
+  byId('completion-reviewed').textContent = `${reviewed} / ${total}`;
+  byId('completion-score').textContent = scored ? `${correct} / ${scored}` : 'Not scored';
+  byId('completion-accuracy').textContent = scored ? `${Math.round(correct / scored * 100)}%` : 'Not scored';
+  byId('completion-self-review').textContent = String(selfReviewed);
   byId('status').textContent = total ? `${total} questions loaded` : 'Ready to import';
   const skillList = byId('skill-list');
   skillList.replaceChildren();
@@ -423,9 +436,37 @@ byId('next').addEventListener('click', () => { state.index += 1; save(); render(
 byId('reveal').addEventListener('click', () => {
   const question = state.questions[state.index];
   state.results[question.id] = { selected, correct: gradeSelection(answerKey(question), selected) };
+  if (state.questions.every((item) => state.results[item.id])) completionDismissed = false;
   save();
   render();
 });
+
+byId('review-answers').addEventListener('click', () => {
+  completionDismissed = true;
+  state.index = 0;
+  save();
+  render();
+  window.scrollTo(0, 0);
+});
+
+byId('restart-quiz').addEventListener('click', () => {
+  if (!window.confirm('Start a new run and clear all saved answers?')) return;
+  state.results = {};
+  state.index = 0;
+  selected = [];
+  selectedQuestionId = null;
+  completionDismissed = false;
+  save(true);
+  render();
+  window.scrollTo(0, 0);
+});
+
+byId('show-summary').addEventListener('click', () => {
+  completionDismissed = false;
+  render();
+  window.scrollTo(0, 0);
+});
+
 async function loadStaticBank() {
   try {
     const response = await fetch('questions.json', { cache: 'no-store' });
