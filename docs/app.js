@@ -12,6 +12,11 @@ state.range = state.range && Number.isInteger(state.range.start) && Number.isInt
   && state.range.start >= 1 && state.range.end >= state.range.start && state.range.end <= state.questions.length
   ? { start: state.range.start, end: state.range.end }
   : null;
+state.exam = state.exam && Array.isArray(state.exam.ids) && state.exam.ids.length === 50
+  && state.exam.ids.every((id) => typeof id === 'string') && Number.isInteger(state.exam.index)
+  && state.exam.results && typeof state.exam.results === 'object'
+  ? state.exam
+  : null;
 try {
   const progress = JSON.parse(localStorage.getItem(progressKey));
   if (progress && progress.results && Number.isInteger(progress.index)) {
@@ -23,8 +28,10 @@ let selected = [];
 let selectedQuestionId = null;
 let completionDismissed = false;
 let rangePickerOpen = Boolean(state.range);
+let examPickerOpen = false;
 let rangeDraftDirty = false;
 const { answerKey, gradeSelection, estimateSkillScore } = window.quizGrading;
+const { createBalancedExam } = window.quizExamMode;
 
 function save(resetProgress = false) {
   try {
@@ -63,13 +70,26 @@ function addImages(container, urls, description) {
 }
 
 function currentSession() {
+  if (state.exam) {
+    const questionsById = new Map(state.questions.map((question) => [question.id, question]));
+    const questions = state.exam.ids.map((id) => questionsById.get(id)).filter(Boolean);
+    state.exam.index = Math.min(Math.max(state.exam.index, 0), Math.max(0, questions.length - 1));
+    return { start: 1, end: questions.length, questions, mode: 'exam' };
+  }
   const start = state.range?.start || 1;
   const end = state.range?.end || state.questions.length;
   return {
     start,
     end,
     questions: state.range ? state.questions.slice(start - 1, end) : state.questions,
+    mode: state.range ? 'range' : 'full',
   };
+}
+
+function currentQuestion() {
+  const session = currentSession();
+  const index = session.mode === 'exam' ? state.exam.index : state.index - session.start + 1;
+  return session.questions[index];
 }
 
 function updateRangeControls() {
@@ -92,12 +112,26 @@ function updateRangeControls() {
   byId('range-start').disabled = !valid;
   byId('range-start').textContent = state.range ? 'Apply range' : 'Start range';
   byId('range-controls').hidden = !rangePickerOpen;
-  byId('range-mode-full').setAttribute('aria-pressed', String(!state.range));
-  byId('range-mode-select').setAttribute('aria-pressed', String(rangePickerOpen));
+  byId('exam-controls').hidden = !examPickerOpen;
+  byId('range-mode-full').setAttribute('aria-pressed', String(!state.range && !state.exam && !rangePickerOpen && !examPickerOpen));
+  byId('range-mode-select').setAttribute('aria-pressed', String(rangePickerOpen || Boolean(state.range)));
+  byId('range-mode-exam').setAttribute('aria-pressed', String(examPickerOpen || Boolean(state.exam)));
   byId('range-mode-select').disabled = total === 0;
-  byId('scope-status').textContent = state.range
+  byId('range-mode-exam').disabled = total < 50;
+  byId('scope-status').textContent = state.exam
+    ? 'Balanced exam · 50 questions'
+    : state.range
     ? `Questions ${state.range.start}-${state.range.end} of ${total}`
     : `All ${total} questions`;
+  const sections = Array.from(byId('section-select').options, (option) => ({ value: option.value }));
+  try {
+    createBalancedExam(state.questions, sections, () => 0);
+    byId('exam-start').disabled = false;
+    byId('exam-preview').textContent = '50 questions · 8 per area, with 2 extra slots assigned randomly';
+  } catch (error) {
+    byId('exam-start').disabled = true;
+    byId('exam-preview').textContent = error.message;
+  }
 }
 
 function mergeQuestions(incoming, updateSections = false) {
@@ -168,20 +202,23 @@ function render() {
   const sessionQuestions = session.questions;
   const total = sessionQuestions.length;
   const firstIndex = session.start - 1;
-  state.index = total ? Math.min(Math.max(state.index, firstIndex), session.end - 1) : 0;
-  const sessionIndex = state.index - firstIndex;
-  const reviewed = sessionQuestions.filter((question) => state.results[question.id]).length;
+  if (session.mode !== 'exam') state.index = total ? Math.min(Math.max(state.index, firstIndex), session.end - 1) : 0;
+  const sessionIndex = session.mode === 'exam' ? state.exam.index : state.index - firstIndex;
+  const results = session.mode === 'exam' ? state.exam.results : state.results;
+  const reviewed = sessionQuestions.filter((question) => results[question.id]).length;
   const correct = sessionQuestions.filter((question) => {
-    const result = state.results[question.id];
+    const result = results[question.id];
     return result && gradeSelection(answerKey(question), result.selected) === true;
   }).length;
-  const estimate = estimateSkillScore(sessionQuestions, state.results);
+  const estimate = estimateSkillScore(sessionQuestions, results);
   const showCompletion = total > 0 && reviewed === total && !completionDismissed;
   byId('total').textContent = total;
   byId('bank-count').textContent = bankTotal;
   byId('side-total').textContent = bankTotal;
-  byId('summary-label').textContent = state.range ? 'SELECTED RANGE' : 'QUESTION BANK';
-  byId('summary-scope').textContent = state.range
+  byId('summary-label').textContent = state.exam ? 'EXAM MODE' : state.range ? 'SELECTED RANGE' : 'QUESTION BANK';
+  byId('summary-scope').textContent = state.exam
+    ? '50 randomly selected · evenly split across 6 areas'
+    : state.range
     ? `Questions ${state.range.start}-${state.range.end} of ${bankTotal}`
     : 'available questions';
   updateRangeControls();
@@ -193,13 +230,16 @@ function render() {
   byId('empty').hidden = total > 0;
   byId('quiz').hidden = total === 0;
   byId('completion').hidden = !showCompletion;
-  byId('restart-quiz').hidden = Boolean(state.range);
+  byId('restart-quiz').hidden = Boolean(state.range || state.exam);
   byId('reset-range').hidden = !state.range;
+  byId('reset-exam').hidden = !state.exam;
   byId('question-toolbar').hidden = showCompletion;
   byId('question-panel').hidden = showCompletion;
   byId('question-navigation').hidden = showCompletion;
   byId('show-summary').hidden = !(total > 0 && reviewed === total && completionDismissed);
-  byId('completion-copy').textContent = state.range
+  byId('completion-copy').textContent = state.exam
+    ? 'Your exam responses are saved on this device. Review your results or reset this exam to try the same questions again.'
+    : state.range
     ? 'Your responses are saved on this device. Review this range or reset its answers for another run.'
     : 'Your responses are saved on this device. Review the answers or start a fresh run.';
   byId('completion-reviewed').textContent = `${reviewed} / ${total}`;
@@ -215,7 +255,7 @@ function render() {
   for (const option of byId('section-select').options) {
     const sectionQuestions = sessionQuestions.filter((item) => (item.section || '') === option.value);
     const graded = sectionQuestions.map((item) => {
-      const result = state.results[item.id];
+      const result = results[item.id];
       return result ? gradeSelection(answerKey(item), result.selected) : null;
     }).filter((result) => result !== null);
     const matched = graded.filter(Boolean).length;
@@ -231,7 +271,7 @@ function render() {
   if (!total) return;
 
   const question = sessionQuestions[sessionIndex];
-  const result = state.results[question.id];
+  const result = results[question.id];
   const key = answerKey(question);
   const choices = question.imageChoices || question.choices;
   const graded = result ? gradeSelection(key, result.selected) : null;
@@ -481,7 +521,9 @@ byId('sign-out').addEventListener('click', async () => {
 byId('import').addEventListener('click', importBank);
 byId('range-mode-full').addEventListener('click', () => {
   state.range = null;
+  state.exam = null;
   rangePickerOpen = false;
+  examPickerOpen = false;
   rangeDraftDirty = false;
   completionDismissed = false;
   state.index = Math.min(state.index, Math.max(0, state.questions.length - 1));
@@ -490,6 +532,13 @@ byId('range-mode-full').addEventListener('click', () => {
 });
 byId('range-mode-select').addEventListener('click', () => {
   rangePickerOpen = true;
+  examPickerOpen = false;
+  rangeDraftDirty = false;
+  render();
+});
+byId('range-mode-exam').addEventListener('click', () => {
+  rangePickerOpen = false;
+  examPickerOpen = true;
   rangeDraftDirty = false;
   render();
 });
@@ -504,6 +553,7 @@ byId('range-start').addEventListener('click', () => {
   const end = Number(byId('range-last').value);
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > state.questions.length) return;
   state.range = { start, end };
+  state.exam = null;
   state.index = start - 1;
   selected = [];
   selectedQuestionId = null;
@@ -513,9 +563,28 @@ byId('range-start').addEventListener('click', () => {
   render();
   window.scrollTo(0, 0);
 });
+byId('exam-start').addEventListener('click', () => {
+  const sections = Array.from(byId('section-select').options, (option) => ({ value: option.value }));
+  try {
+    const exam = createBalancedExam(state.questions, sections);
+    state.exam = { ids: exam.questions.map((question) => question.id), index: 0, results: {} };
+    state.range = null;
+    state.index = 0;
+    rangePickerOpen = false;
+    examPickerOpen = false;
+    selected = [];
+    selectedQuestionId = null;
+    completionDismissed = false;
+    save();
+    render();
+    window.scrollTo(0, 0);
+  } catch (error) {
+    showMessage(error.message);
+  }
+});
 byId('section-select').addEventListener('change', async (event) => {
   const control = event.currentTarget;
-  const question = state.questions[state.index];
+  const question = currentQuestion();
   const section = control.value || null;
   control.disabled = true;
   try {
@@ -543,19 +612,22 @@ byId('section-select').addEventListener('change', async (event) => {
   }
 });
 byId('empty-import').addEventListener('click', importBank);
-byId('previous').addEventListener('click', () => { state.index -= 1; save(); render(); window.scrollTo(0, 0); });
-byId('next').addEventListener('click', () => { state.index += 1; save(); render(); window.scrollTo(0, 0); });
+byId('previous').addEventListener('click', () => { if (state.exam) state.exam.index -= 1; else state.index -= 1; save(); render(); window.scrollTo(0, 0); });
+byId('next').addEventListener('click', () => { if (state.exam) state.exam.index += 1; else state.index += 1; save(); render(); window.scrollTo(0, 0); });
 byId('reveal').addEventListener('click', () => {
-  const question = state.questions[state.index];
-  state.results[question.id] = { selected, correct: gradeSelection(answerKey(question), selected) };
-  if (currentSession().questions.every((item) => state.results[item.id])) completionDismissed = false;
+  const session = currentSession();
+  const results = session.mode === 'exam' ? state.exam.results : state.results;
+  const question = currentQuestion();
+  results[question.id] = { selected, correct: gradeSelection(answerKey(question), selected) };
+  if (session.questions.every((item) => results[item.id])) completionDismissed = false;
   save();
   render();
 });
 
 byId('review-answers').addEventListener('click', () => {
   completionDismissed = true;
-  state.index = currentSession().start - 1;
+  if (state.exam) state.exam.index = 0;
+  else state.index = currentSession().start - 1;
   save();
   render();
   window.scrollTo(0, 0);
@@ -565,7 +637,9 @@ byId('restart-quiz').addEventListener('click', () => {
   if (!window.confirm('Start a new run and clear all saved answers?')) return;
   state.results = {};
   state.range = null;
+  state.exam = null;
   rangePickerOpen = false;
+  examPickerOpen = false;
   rangeDraftDirty = false;
   state.index = 0;
   selected = [];
@@ -586,6 +660,18 @@ byId('reset-range').addEventListener('click', () => {
   selectedQuestionId = null;
   completionDismissed = false;
   save(true);
+  render();
+  window.scrollTo(0, 0);
+});
+
+byId('reset-exam').addEventListener('click', () => {
+  if (!state.exam || !window.confirm('Clear saved answers for this 50-question exam and restart it?')) return;
+  state.exam.results = {};
+  state.exam.index = 0;
+  selected = [];
+  selectedQuestionId = null;
+  completionDismissed = false;
+  save();
   render();
   window.scrollTo(0, 0);
 });
