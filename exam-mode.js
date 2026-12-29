@@ -12,7 +12,7 @@
     return shuffled;
   }
 
-  function createBalancedExam(questions, sections, random = Math.random) {
+  function createBalancedExam(questions, sections, random = Math.random, previousIds = []) {
     if (!Array.isArray(questions) || !Array.isArray(sections) || sections.length !== 6) {
       throw new TypeError('An exam requires a question bank and exactly six skill areas');
     }
@@ -36,6 +36,18 @@
       const quota = 8 + Number(extraAreas.has(section.value));
       quotas[section.value] = quota;
       selected.push(...shuffle(pools.get(section.value), random).slice(0, quota));
+    }
+    const previous = previousIds instanceof Set ? previousIds : new Set(Array.isArray(previousIds) ? previousIds : []);
+    if (selected.length === previous.size && selected.every((question) => previous.has(question.id))) {
+      const selectedIds = new Set(selected.map((question) => question.id));
+      for (const section of sections) {
+        const selectedIndex = selected.findIndex((question) => (question.section || '') === section.value);
+        const alternatives = pools.get(section.value).filter((question) => !selectedIds.has(question.id));
+        if (selectedIndex >= 0 && alternatives.length) {
+          selected[selectedIndex] = shuffle(alternatives, random)[0];
+          break;
+        }
+      }
     }
     return { questions: shuffle(selected, random), quotas };
   }

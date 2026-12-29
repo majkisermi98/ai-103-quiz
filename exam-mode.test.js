@@ -29,3 +29,12 @@ test('supports two random extra slots when only two areas have room for them', (
   })));
   assert.equal(createBalancedExam(limited, sections).questions.length, 50);
 });
+
+test('draws a different balanced set when the previous set repeats and alternatives exist', () => {
+  const previous = createBalancedExam(bank, sections, () => 0.25);
+  const next = createBalancedExam(bank, sections, () => 0.25, new Set(previous.questions.map((question) => question.id)));
+  assert.equal(next.questions.length, 50);
+  assert.equal(new Set(next.questions.map((question) => question.id)).size, 50);
+  assert.ok(next.questions.some((question) => !previous.questions.some((oldQuestion) => oldQuestion.id === question.id)));
+  assert.deepEqual(Object.values(next.quotas).sort(), [8, 8, 8, 8, 9, 9]);
+});

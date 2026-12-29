@@ -17,6 +17,9 @@ state.exam = state.exam && Array.isArray(state.exam.ids) && state.exam.ids.lengt
   && state.exam.results && typeof state.exam.results === 'object'
   ? state.exam
   : null;
+state.lastExamIds = Array.isArray(state.lastExamIds) && state.lastExamIds.every((id) => typeof id === 'string')
+  ? state.lastExamIds
+  : state.exam?.ids || [];
 try {
   const progress = JSON.parse(localStorage.getItem(progressKey));
   if (progress && progress.results && Number.isInteger(progress.index)) {
@@ -90,6 +93,27 @@ function currentQuestion() {
   const session = currentSession();
   const index = session.mode === 'exam' ? state.exam.index : state.index - session.start + 1;
   return session.questions[index];
+}
+
+function startNewExam() {
+  const sections = Array.from(byId('section-select').options, (option) => ({ value: option.value }));
+  try {
+    const exam = createBalancedExam(state.questions, sections, Math.random, state.exam?.ids || state.lastExamIds);
+    state.lastExamIds = exam.questions.map((question) => question.id);
+    state.exam = { ids: state.lastExamIds, index: 0, results: {} };
+    state.range = null;
+    state.index = 0;
+    rangePickerOpen = false;
+    examPickerOpen = false;
+    selected = [];
+    selectedQuestionId = null;
+    completionDismissed = false;
+    save();
+    render();
+    window.scrollTo(0, 0);
+  } catch (error) {
+    showMessage(error.message);
+  }
 }
 
 function updateRangeControls() {
@@ -238,7 +262,7 @@ function render() {
   byId('question-navigation').hidden = showCompletion;
   byId('show-summary').hidden = !(total > 0 && reviewed === total && completionDismissed);
   byId('completion-copy').textContent = state.exam
-    ? 'Your exam responses are saved on this device. Review your results or reset this exam to try the same questions again.'
+    ? 'Your exam responses are saved on this device. Review your results or start a new balanced exam with a fresh question draw.'
     : state.range
     ? 'Your responses are saved on this device. Review this range or reset its answers for another run.'
     : 'Your responses are saved on this device. Review the answers or start a fresh run.';
@@ -564,23 +588,7 @@ byId('range-start').addEventListener('click', () => {
   window.scrollTo(0, 0);
 });
 byId('exam-start').addEventListener('click', () => {
-  const sections = Array.from(byId('section-select').options, (option) => ({ value: option.value }));
-  try {
-    const exam = createBalancedExam(state.questions, sections);
-    state.exam = { ids: exam.questions.map((question) => question.id), index: 0, results: {} };
-    state.range = null;
-    state.index = 0;
-    rangePickerOpen = false;
-    examPickerOpen = false;
-    selected = [];
-    selectedQuestionId = null;
-    completionDismissed = false;
-    save();
-    render();
-    window.scrollTo(0, 0);
-  } catch (error) {
-    showMessage(error.message);
-  }
+  startNewExam();
 });
 byId('section-select').addEventListener('change', async (event) => {
   const control = event.currentTarget;
@@ -665,15 +673,8 @@ byId('reset-range').addEventListener('click', () => {
 });
 
 byId('reset-exam').addEventListener('click', () => {
-  if (!state.exam || !window.confirm('Clear saved answers for this 50-question exam and restart it?')) return;
-  state.exam.results = {};
-  state.exam.index = 0;
-  selected = [];
-  selectedQuestionId = null;
-  completionDismissed = false;
-  save();
-  render();
-  window.scrollTo(0, 0);
+  if (!state.exam || !window.confirm('Discard this attempt and draw a new balanced 50-question exam?')) return;
+  startNewExam();
 });
 
 byId('show-summary').addEventListener('click', () => {
