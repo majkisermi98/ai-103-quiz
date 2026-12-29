@@ -1,13 +1,17 @@
 const byId = (id) => document.getElementById(id);
 const storageKey = 'ai103-study-desk-v1';
 const progressKey = 'ai103-study-desk-progress-v1';
-let state = { questions: [], results: {}, index: 0 };
+let state = { questions: [], results: {}, index: 0, range: null };
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved && Array.isArray(saved.questions) && saved.results && Number.isInteger(saved.index)) state = saved;
 } catch {
-  state = { questions: [], results: {}, index: 0 };
+  state = { questions: [], results: {}, index: 0, range: null };
 }
+state.range = state.range && Number.isInteger(state.range.start) && Number.isInteger(state.range.end)
+  && state.range.start >= 1 && state.range.end >= state.range.start && state.range.end <= state.questions.length
+  ? { start: state.range.start, end: state.range.end }
+  : null;
 try {
   const progress = JSON.parse(localStorage.getItem(progressKey));
   if (progress && progress.results && Number.isInteger(progress.index)) {
@@ -18,6 +22,8 @@ try {
 let selected = [];
 let selectedQuestionId = null;
 let completionDismissed = false;
+let rangePickerOpen = Boolean(state.range);
+let rangeDraftDirty = false;
 const { answerKey, gradeSelection, estimateSkillScore } = window.quizGrading;
 
 function save(resetProgress = false) {
@@ -54,6 +60,44 @@ function addImages(container, urls, description) {
     image.loading = 'lazy';
     container.append(image);
   }
+}
+
+function currentSession() {
+  const start = state.range?.start || 1;
+  const end = state.range?.end || state.questions.length;
+  return {
+    start,
+    end,
+    questions: state.range ? state.questions.slice(start - 1, end) : state.questions,
+  };
+}
+
+function updateRangeControls() {
+  const total = state.questions.length;
+  const first = byId('range-first');
+  const last = byId('range-last');
+  first.max = Math.max(1, total);
+  last.max = Math.max(1, total);
+  if (!rangeDraftDirty) {
+    first.value = state.range?.start || (total ? 1 : '');
+    last.value = state.range?.end || (total || '');
+  }
+  const start = Number(first.value);
+  const end = Number(last.value);
+  const valid = total > 0 && Number.isInteger(start) && Number.isInteger(end)
+    && start >= 1 && end >= start && end <= total;
+  byId('range-preview').textContent = valid
+    ? `${end - start + 1} questions selected`
+    : total ? `Choose a range from 1 to ${total}` : 'Load questions to choose a range';
+  byId('range-start').disabled = !valid;
+  byId('range-start').textContent = state.range ? 'Apply range' : 'Start range';
+  byId('range-controls').hidden = !rangePickerOpen;
+  byId('range-mode-full').setAttribute('aria-pressed', String(!state.range));
+  byId('range-mode-select').setAttribute('aria-pressed', String(rangePickerOpen));
+  byId('range-mode-select').disabled = total === 0;
+  byId('scope-status').textContent = state.range
+    ? `Questions ${state.range.start}-${state.range.end} of ${total}`
+    : `All ${total} questions`;
 }
 
 function mergeQuestions(incoming, updateSections = false) {
@@ -119,16 +163,28 @@ function mergeQuestions(incoming, updateSections = false) {
 }
 
 function render() {
-  const total = state.questions.length;
-  state.index = Math.min(Math.max(0, state.index), Math.max(0, total - 1));
-  const reviewed = state.questions.filter((question) => state.results[question.id]).length;
-  const correct = state.questions.filter((question) => {
+  const bankTotal = state.questions.length;
+  const session = currentSession();
+  const sessionQuestions = session.questions;
+  const total = sessionQuestions.length;
+  const firstIndex = session.start - 1;
+  state.index = total ? Math.min(Math.max(state.index, firstIndex), session.end - 1) : 0;
+  const sessionIndex = state.index - firstIndex;
+  const reviewed = sessionQuestions.filter((question) => state.results[question.id]).length;
+  const correct = sessionQuestions.filter((question) => {
     const result = state.results[question.id];
     return result && gradeSelection(answerKey(question), result.selected) === true;
   }).length;
-  const estimate = estimateSkillScore(state.questions, state.results);
+  const estimate = estimateSkillScore(sessionQuestions, state.results);
   const showCompletion = total > 0 && reviewed === total && !completionDismissed;
-  for (const id of ['total', 'bank-count', 'side-total']) byId(id).textContent = total;
+  byId('total').textContent = total;
+  byId('bank-count').textContent = bankTotal;
+  byId('side-total').textContent = bankTotal;
+  byId('summary-label').textContent = state.range ? 'SELECTED RANGE' : 'QUESTION BANK';
+  byId('summary-scope').textContent = state.range
+    ? `Questions ${state.range.start}-${state.range.end} of ${bankTotal}`
+    : 'available questions';
+  updateRangeControls();
   byId('completed').textContent = reviewed;
   byId('correct').textContent = correct;
   const progress = total ? Math.round(reviewed / total * 100) : 0;
@@ -137,10 +193,15 @@ function render() {
   byId('empty').hidden = total > 0;
   byId('quiz').hidden = total === 0;
   byId('completion').hidden = !showCompletion;
+  byId('restart-quiz').hidden = Boolean(state.range);
+  byId('reset-range').hidden = !state.range;
   byId('question-toolbar').hidden = showCompletion;
   byId('question-panel').hidden = showCompletion;
   byId('question-navigation').hidden = showCompletion;
   byId('show-summary').hidden = !(total > 0 && reviewed === total && completionDismissed);
+  byId('completion-copy').textContent = state.range
+    ? 'Your responses are saved on this device. Review this range or reset its answers for another run.'
+    : 'Your responses are saved on this device. Review the answers or start a fresh run.';
   byId('completion-reviewed').textContent = `${reviewed} / ${total}`;
   byId('completion-score').textContent = estimate.score === null ? 'Not enough data' : `${Math.round(estimate.score * 100)}%`;
   byId('completion-accuracy').textContent = estimate.scoredQuestions ? `${estimate.correctAnswers} / ${estimate.scoredQuestions}` : 'No scored items';
@@ -152,7 +213,7 @@ function render() {
   const skillList = byId('skill-list');
   skillList.replaceChildren();
   for (const option of byId('section-select').options) {
-    const sectionQuestions = state.questions.filter((item) => (item.section || '') === option.value);
+    const sectionQuestions = sessionQuestions.filter((item) => (item.section || '') === option.value);
     const graded = sectionQuestions.map((item) => {
       const result = state.results[item.id];
       return result ? gradeSelection(answerKey(item), result.selected) : null;
@@ -169,7 +230,7 @@ function render() {
   }
   if (!total) return;
 
-  const question = state.questions[state.index];
+  const question = sessionQuestions[sessionIndex];
   const result = state.results[question.id];
   const key = answerKey(question);
   const choices = question.imageChoices || question.choices;
@@ -177,16 +238,16 @@ function render() {
   const gradable = Boolean(key);
   if (selectedQuestionId !== question.id || result) selected = result ? [...result.selected] : [];
   selectedQuestionId = question.id;
-  byId('question-counter').textContent = `${state.index + 1} OF ${total}`;
-  byId('question-number').textContent = String(state.index + 1).padStart(2, '0');
+  byId('question-counter').textContent = `${sessionIndex + 1} OF ${total}`;
+  byId('question-number').textContent = String(sessionIndex + 1).padStart(2, '0');
   byId('question-text').textContent = question.text;
   byId('section-select').value = question.section || '';
   byId('section-source').textContent = question.sectionSource === 'manual' ? (question.section ? 'Manually set' : 'Manually cleared') : question.section ? 'Automatic estimate' : 'Not classified';
-  byId('nav-current').textContent = state.index + 1;
+  byId('nav-current').textContent = sessionIndex + 1;
   byId('nav-total').textContent = total;
   byId('source').href = question.source;
-  byId('previous').disabled = state.index === 0;
-  byId('next').disabled = state.index === total - 1;
+  byId('previous').disabled = sessionIndex === 0;
+  byId('next').disabled = sessionIndex === total - 1;
   addImages(byId('question-images'), question.images, 'Question illustration');
   const options = byId('options');
   options.replaceChildren();
@@ -418,6 +479,40 @@ byId('sign-out').addEventListener('click', async () => {
   }
 });
 byId('import').addEventListener('click', importBank);
+byId('range-mode-full').addEventListener('click', () => {
+  state.range = null;
+  rangePickerOpen = false;
+  rangeDraftDirty = false;
+  completionDismissed = false;
+  state.index = Math.min(state.index, Math.max(0, state.questions.length - 1));
+  save();
+  render();
+});
+byId('range-mode-select').addEventListener('click', () => {
+  rangePickerOpen = true;
+  rangeDraftDirty = false;
+  render();
+});
+for (const id of ['range-first', 'range-last']) {
+  byId(id).addEventListener('input', () => {
+    rangeDraftDirty = true;
+    updateRangeControls();
+  });
+}
+byId('range-start').addEventListener('click', () => {
+  const start = Number(byId('range-first').value);
+  const end = Number(byId('range-last').value);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > state.questions.length) return;
+  state.range = { start, end };
+  state.index = start - 1;
+  selected = [];
+  selectedQuestionId = null;
+  completionDismissed = false;
+  rangeDraftDirty = false;
+  save();
+  render();
+  window.scrollTo(0, 0);
+});
 byId('section-select').addEventListener('change', async (event) => {
   const control = event.currentTarget;
   const question = state.questions[state.index];
@@ -453,14 +548,14 @@ byId('next').addEventListener('click', () => { state.index += 1; save(); render(
 byId('reveal').addEventListener('click', () => {
   const question = state.questions[state.index];
   state.results[question.id] = { selected, correct: gradeSelection(answerKey(question), selected) };
-  if (state.questions.every((item) => state.results[item.id])) completionDismissed = false;
+  if (currentSession().questions.every((item) => state.results[item.id])) completionDismissed = false;
   save();
   render();
 });
 
 byId('review-answers').addEventListener('click', () => {
   completionDismissed = true;
-  state.index = 0;
+  state.index = currentSession().start - 1;
   save();
   render();
   window.scrollTo(0, 0);
@@ -475,7 +570,24 @@ byId('show-summary').addEventListener('click', () => {
 byId('restart-quiz').addEventListener('click', () => {
   if (!window.confirm('Start a new run and clear all saved answers?')) return;
   state.results = {};
+  state.range = null;
+  rangePickerOpen = false;
+  rangeDraftDirty = false;
   state.index = 0;
+  selected = [];
+  selectedQuestionId = null;
+  completionDismissed = false;
+  save(true);
+  render();
+  window.scrollTo(0, 0);
+});
+
+byId('reset-range').addEventListener('click', () => {
+  if (!state.range) return;
+  const { start, end } = state.range;
+  if (!window.confirm(`Clear saved answers for questions ${start}-${end} and restart this range?`)) return;
+  for (const question of state.questions.slice(start - 1, end)) delete state.results[question.id];
+  state.index = start - 1;
   selected = [];
   selectedQuestionId = null;
   completionDismissed = false;

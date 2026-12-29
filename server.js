@@ -171,7 +171,7 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   const files = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 'text/css'], '/grading.js': ['grading.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript'] };
-  const file = files[request.url];
+  const file = files[new URL(request.url, 'http://127.0.0.1').pathname];
   if (request.method !== 'GET' || !file) {
     response.writeHead(404);
     response.end('Not found');
