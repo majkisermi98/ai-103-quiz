@@ -87,10 +87,33 @@ test('enriches image-only questions when the exact source identity matches', () 
   assert.deepEqual(bank.list()[0].answerImages, ['https://img.examtopics.com/solution.png']);
 });
 
+test('preserves reviewed answers and visual choices when a discussion merges into an exam question', () => {
+  const reviewed = require('./docs/questions.json').questions.find((item) => item.id === 'discussion-436151');
+  const existing = {
+    ...reviewed,
+    id: 'qqq169',
+    source: 'https://www.examtopics.com/exams/microsoft/ai-103/view/',
+    answer: 'Community selections (unverified): A (2)',
+    answerSource: 'community',
+  };
+  delete existing.research;
+  delete existing.imageChoices;
+  delete existing.imageChoicesGradeable;
+
+  const bank = createQuestionBank({ load: () => null, save: () => {} });
+  bank.add([existing]);
+  bank.add([reviewed]);
+
+  assert.equal(bank.list().length, 1);
+  assert.equal(bank.list()[0].answerSource, 'manual');
+  assert.equal(bank.list()[0].research.origin, 'microsoft-learn-review');
+  assert.equal(bank.list()[0].imageChoices.length, 6);
+});
+
 test('attaches reviewed selectable choices to every current image-based question', () => {
   const questions = require('./docs/questions.json').questions;
   const imageQuestions = questions.filter((item) => Object.hasOwn(reviewedImageChoices, item.id));
-  assert.equal(imageQuestions.length, 57);
+  assert.equal(imageQuestions.length, 58);
   for (const question of imageQuestions) {
     const converted = attachImageChoices(question);
     assert.ok(converted.imageChoices?.length, `${question.id} should expose image-derived options`);

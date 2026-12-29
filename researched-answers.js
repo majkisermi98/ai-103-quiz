@@ -305,6 +305,60 @@ const reviewed = {
       { title: 'Microsoft Learn: Assign index-scoped search roles', url: 'https://learn.microsoft.com/en-us/azure/search/search-security-rbac' }
     ]
   },
+  'discussion-433940': {
+    fingerprint: '5d66c611bb3df2645037dfb7a66dc337d9368c5f7f4ed8755576c70ec1af8370',
+    manualAnswer: 'D',
+    explanation: 'Choose Priming. The system message supplies initial instructions and context that shape the model’s role, tone, and response style. It is not chain-of-thought prompting or few-shot learning because no worked examples are provided.',
+    sources: [{ title: 'Microsoft Learn: Prompt engineering techniques', url: 'https://learn.microsoft.com/en-us/azure/ai-foundry/openai/concepts/prompt-engineering' }]
+  },
+  'discussion-436170': {
+    fingerprint: '52e4a56c90e2c018c2661c8047240696fddbb586575ebab3edab2941643ef384',
+    manualAnswer: 'A',
+    explanation: 'Choose text-embedding-ada-002. It is an embeddings model that converts text to vectors; cosine similarity compares those vectors. GPT-4 and GPT-35 Turbo are generative chat models, not embedding models.',
+    sources: [
+      { title: 'Microsoft Learn: Foundry models and embeddings', url: 'https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/concepts/models-sold-directly-by-azure' },
+      { title: 'Microsoft Learn: Embeddings and cosine similarity', url: 'https://learn.microsoft.com/en-us/azure/foundry-classic/openai/concepts/understand-embeddings' }
+    ]
+  },
+  'discussion-434044': {
+    fingerprint: 'e6228e0d90190106ddb6054127a58023681ae87d012e6f8a9c154925af1f2181',
+    manualAnswer: 'A',
+    explanation: 'Call TextAnalyticsClient.recognize_entities(). This uses Azure Language’s prebuilt named entity recognition to extract common categories such as people, organizations, locations, and date/time without training a custom model.',
+    sources: [
+      { title: 'Microsoft Learn: TextAnalyticsClient Python API', url: 'https://learn.microsoft.com/en-us/python/api/azure-ai-textanalytics/azure.ai.textanalytics.textanalyticsclient?view=azure-python' },
+      { title: 'Microsoft Learn: Named entity recognition', url: 'https://learn.microsoft.com/en-us/azure/ai-services/language-service/named-entity-recognition/overview' }
+    ]
+  },
+  'discussion-436151': {
+    fingerprint: 'cdb2dba0cb8d4de2b2016e7de875abe104faed3ad2a9277ad98558f19d959eb3',
+    manualAnswer: 'No, Yes, Yes',
+    explanation: 'Suggested answers: No, Yes, Yes. The requested Tags and Description features do not identify a person; the tags feature returns detected concepts with confidence; and open(local_image, "rb") reads a local image file as binary data.',
+    sources: [
+      { title: 'Microsoft Learn: Image Analysis API 3.2', url: 'https://learn.microsoft.com/en-us/rest/api/computervision/analyze-image/analyze-image?view=rest-computervision-v3.2' },
+      { title: 'Microsoft Learn: Image Analysis Python quickstart', url: 'https://learn.microsoft.com/en-us/azure/ai-services/computer-vision/quickstarts-sdk/image-analysis-client-library-40?pivots=programming-language-python' }
+    ]
+  },
+  'discussion-434056': {
+    fingerprint: 'd7cc62e74234581acb63a22503deb4c633d1443e1226f9a74df5e9cf5644a2ea',
+    manualAnswer: 'D,E',
+    explanation: 'Choose Image descriptions to generate a caption, and Image type detection to distinguish photographs from drawings. The Vision ImageType feature identifies clip art and line drawings, while captions produce a sentence describing image content.',
+    sources: [
+      { title: 'Microsoft Learn: Analyze Image 3.2 ImageType feature', url: 'https://learn.microsoft.com/en-us/rest/api/computervision/analyze-image/analyze-image?view=rest-computervision-v3.2' },
+      { title: 'Microsoft Learn: Image captions', url: 'https://learn.microsoft.com/en-us/azure/ai-services/computer-vision/concept-describe-images-40' }
+    ]
+  },
+  'discussion-434600': {
+    fingerprint: '04f90409d9133d0df720fcc8a2662adc934910828072cdce031e6f5a1b7a02c9',
+    manualAnswer: 'B',
+    explanation: 'Best fit: add an application-level completeness evaluation/reflection step before returning the response, and retry or revise when required details are missing. This is a self-critique loop, not streaming, model-size reduction, or lowering max_tokens. The study guide names reflection and self-critique as techniques; the question’s “retry evaluation” wording is imprecise.',
+    sources: [{ title: 'Microsoft Learn: AI-103 study guide and skills measured', url: 'https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103' }]
+  },
+  'discussion-430747': {
+    fingerprint: 'b64b0a381febcb6203cc3d83aa3bf3b589e831222d3f0edab9e0673ac22770c2',
+    manualAnswer: 'D',
+    explanation: 'Use the Keys and Endpoint blade. Microsoft documents that a service resource’s endpoint and keys are in the resource’s Keys & Endpoint section under Resource Management.',
+    sources: [{ title: 'Microsoft Learn: Authentication in Foundry Tools', url: 'https://learn.microsoft.com/en-us/azure/ai-services/authentication' }]
+  },
   'discussion-435443': {
     fingerprint: '39cf8c2051d94ba2939b24139c6f6a4e15a4ce90d15d295573a4e8e6aff06522',
     explanation: 'The apparent intended answers are Yes, No, No: the example names three voices, only two locales, and requests an advertisement style for the last voice. However, the pictured SSML lacks required namespace declarations, so the request as shown is not valid SSML and its claimed audio output cannot be verified without correcting it. Style support also depends on the selected voice.',

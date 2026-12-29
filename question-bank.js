@@ -1,5 +1,5 @@
 const { sections, tagSection } = require('./section-classifier');
-const { attachResearch } = require('./researched-answers');
+const { attachResearch, fingerprint } = require('./researched-answers');
 const { attachImageChoices } = require('./image-question-options');
 
 function questionKey(question) {
@@ -33,11 +33,22 @@ function enrichQuestion(existing, incoming) {
   const original = normalize(existing.text);
   const sameSource = existing.id === incoming.id && existing.source === incoming.source;
   if ((!sameSource && original.length < 15) || original !== normalize(incoming.text)) return existing;
+  const sameFingerprint = fingerprint(existing) === fingerprint(incoming);
   const merged = { ...existing };
   let changed = false;
   const answerImages = [...new Set([...existing.answerImages, ...incoming.answerImages])];
   if (answerImages.length !== existing.answerImages.length) { merged.answerImages = answerImages; changed = true; }
-  if (incoming.answer && (!existing.answer || (incoming.answerSource === 'examtopics' && existing.answerSource !== 'examtopics'))) {
+  const researched = sameFingerprint && incoming.research?.origin === 'microsoft-learn-review';
+  if (researched && JSON.stringify(existing.research) !== JSON.stringify(incoming.research)) {
+    merged.research = incoming.research;
+    changed = true;
+  }
+  if (sameFingerprint && Array.isArray(incoming.imageChoices) && (JSON.stringify(existing.imageChoices || null) !== JSON.stringify(incoming.imageChoices) || existing.imageChoicesGradeable !== incoming.imageChoicesGradeable)) {
+    merged.imageChoices = incoming.imageChoices;
+    merged.imageChoicesGradeable = incoming.imageChoicesGradeable;
+    changed = true;
+  }
+  if (incoming.answer && (researched || !existing.answer || (incoming.answerSource === 'examtopics' && existing.answerSource !== 'examtopics'))) {
     merged.answer = incoming.answer;
     merged.answerSource = incoming.answerSource || null;
     changed = true;
@@ -86,7 +97,7 @@ function createQuestionBank(store) {
         changed = true;
       } else {
         const index = known.get(key);
-        const enriched = enrichQuestion(updated[index], question);
+        const enriched = enrichQuestion(updated[index], withSection(question));
         if (enriched !== updated[index]) { updated[index] = enriched; changed = true; }
       }
     }

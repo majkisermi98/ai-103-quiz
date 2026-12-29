@@ -446,6 +446,14 @@ const reviewedImageChoices = {
       field('Policy violations', ['Groundedness evaluation metrics', 'Latency breakdown traces', 'Risk and safety metrics', 'Token usage analytics'], ['Risk and safety metrics']),
     ],
   },
+  'discussion-436151': {
+    fingerprint: 'cdb2dba0cb8d4de2b2016e7de875abe104faed3ad2a9277ad98558f19d959eb3',
+    fields: [
+      field('Statement 1', ['Yes', 'No'], ['No']),
+      field('Statement 2', ['Yes', 'No'], ['Yes']),
+      field('Statement 3', ['Yes', 'No'], ['Yes']),
+    ],
+  },
 };
 
 function attachImageChoices(question, catalog = reviewedImageChoices) {
